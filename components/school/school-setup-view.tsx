@@ -26,6 +26,7 @@ import { BackupCard } from './backup-card';
 import { SyncCard } from './sync-card';
 import { EmployeesCard } from './employees-card';
 import { IncomeCategoriesCard } from './income-categories-card';
+import { AcademicYearRolloverCard } from './academic-year-rollover-card';
 import { ErrorNotice } from '../shared/error-notice';
 
 export function SchoolSetupView() {
@@ -134,6 +135,7 @@ export function SchoolSetupView() {
       {!schoolId ? <div className="mt-6"><NoSchoolNotice /></div> : (
         <>
         <div className="mt-8"><SchoolLogoCard schoolId={schoolId} /></div>
+        <div className="mt-6"><AcademicYearRolloverCard schoolId={schoolId} classes={ref.classCategories.data ?? []} /></div>
         <div className="mt-6 grid gap-6 lg:grid-cols-2">
           <ReferenceListForm<Role>
             title="Roles" rows={ref.roles.data} isLoading={ref.roles.isLoading}

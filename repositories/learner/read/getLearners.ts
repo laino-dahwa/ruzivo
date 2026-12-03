@@ -34,6 +34,9 @@ export async function getLearners(school_id:string|null,learner_id:string|null,c
         ($4::text IS NULL OR ay.academic_year_name= $4::text)
          AND
         ($5::text IS NULL OR l.school_id = $5::text)
+        -- Newest year first, so a learner's latest enrolment (their current
+        -- class) comes before older ones once a year has been rolled over.
+        ORDER BY l.last_name, l.first_name, l.learner_id, ay.start_date DESC
         `,
         [learner_id,class_name, gender_name, academic_year, school_id]
     );

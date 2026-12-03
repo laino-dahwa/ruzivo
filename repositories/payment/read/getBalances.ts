@@ -1,5 +1,7 @@
 import { query } from "../../../lib/db";
 import { PAID_TOWARD_FEE } from "./paidTowardFee";
+import { localDateKey } from "../../../lib/dates";
+import { periodRowStartedSql } from "../../../lib/periods/periodStart";
 
 /**
  * Balances per learner + fee + period + year: every fee that has been
@@ -35,6 +37,7 @@ export async function getBalances(
     income_name: string | null,
     payment_period: string | null,
     only_outstanding: boolean = false,
+    today: string = localDateKey(),
 ) {
     const result = await query(`
         WITH balances AS (
@@ -45,7 +48,11 @@ export async function getBalances(
                 ic.income_name,
                 COALESCE(fd.amount, ic.income_limit) AS charged,
                 COALESCE(paid.total, 0) AS paid,
-                COALESCE(fd.amount, ic.income_limit) - COALESCE(paid.total, 0) AS balance,
+                -- A month that has not started yet owes nothing: what was
+                -- paid toward it is credit ("paid ahead"), and the rest only
+                -- becomes owed once the month begins.
+                CASE WHEN started THEN COALESCE(fd.amount, ic.income_limit) - COALESCE(paid.total, 0) ELSE 0 END AS balance,
+                NOT started AS paid_ahead,
                 pp.period_name,
                 ay.academic_year_name,
                 ca.class_name,
@@ -59,11 +66,14 @@ export async function getBalances(
             LEFT JOIN class_categories ca ON ca.class_category_id = e.class_category_id
             LEFT JOIN genders g ON g.gender_id = l.gender_id
             ${PAID_TOWARD_FEE}
+            CROSS JOIN LATERAL (SELECT ${periodRowStartedSql("pp", "ay", "$9")} AS started) s
             WHERE fd.school_id = $1
               AND fd.decision = 'ACCEPTED'
               AND l.deleted_at IS NULL
+              -- Future months are listed only when something has been paid.
+              AND (started OR COALESCE(paid.total, 0) > 0)
         )
-        SELECT learner_id, first_name, last_name, income_name, charged, paid, balance, period_name, academic_year_name
+        SELECT learner_id, first_name, last_name, income_name, charged, paid, balance, paid_ahead, period_name, academic_year_name
         FROM balances
         WHERE
             ($2::text IS NULL OR learner_id = $2::text)
@@ -75,7 +85,7 @@ export async function getBalances(
             AND ($8::boolean IS NOT TRUE OR balance <> 0)
         ORDER BY last_name, first_name, learner_id, academic_year_name, period_name, income_name
         `,
-        [school_id, learner_id, class_name, gender_name, academic_year, income_name, payment_period, only_outstanding]
+        [school_id, learner_id, class_name, gender_name, academic_year, income_name, payment_period, only_outstanding, today]
     );
     return result.rows;
 }

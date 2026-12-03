@@ -9,6 +9,8 @@ import { useSchoolName } from '../../lib/client/use-school-name';
 import { useSchoolLogo } from '../../lib/client/use-school-logo';
 import { currentAcademicYear } from '../../lib/client/current-academic-year';
 import { formatCurrency } from '../../lib/currency';
+import { localDateKey } from '../../lib/dates';
+import { periodHasStarted } from '../../lib/periods/periodStart';
 import { buildReceiptHtml } from '../../lib/receipt/buildReceiptHtml';
 import { balancesApi, paymentsApi } from '../../services/payments';
 import { learnersApi } from '../../services/learners';
@@ -36,7 +38,6 @@ type PaymentLine = { income_category_id: string; amount: string };
 // own charge + payment + allocation.
 type PaymentBlock = {
   learner_id: string;
-  enrolment_id: string;
   payment_period_id: string;
   payment_method_id: string;
   lines: PaymentLine[];
@@ -52,7 +53,7 @@ function emptyPaymentLine(): PaymentLine {
 }
 
 function emptyPaymentBlock(paymentPeriodId = '', paymentMethodId = ''): PaymentBlock {
-  return { learner_id: '', enrolment_id: '', payment_period_id: paymentPeriodId, payment_method_id: paymentMethodId, lines: [emptyPaymentLine()] };
+  return { learner_id: '', payment_period_id: paymentPeriodId, payment_method_id: paymentMethodId, lines: [emptyPaymentLine()] };
 }
 
 export function PaymentsView() {
@@ -86,9 +87,23 @@ export function PaymentsView() {
     [ref.academicYears.data],
   );
 
-  const currentAcademicYearName = ref.academicYears.data?.find(
-    (year) => year.academic_year_id === currentAcademicYearId,
-  )?.academic_year_name;
+  // The year this payment is credited to. Defaults to the current year; an
+  // earlier year is chosen to clear its arrears (December 2026 fees paid in
+  // January 2027 still belong to 2026). Years that have not started are not
+  // offered. '' means "the current year".
+  const [chosenYearId, setChosenYearId] = useState('');
+  const today = localDateKey();
+  const payableYears = useMemo(
+    () => (ref.academicYears.data ?? [])
+      .filter((year) => String(year.start_date).slice(0, 10) <= today)
+      .sort((a, b) => String(b.start_date).localeCompare(String(a.start_date))),
+    [ref.academicYears.data, today],
+  );
+  const paymentYear = ref.academicYears.data?.find(
+    (year) => String(year.academic_year_id) === (chosenYearId || String(currentAcademicYearId ?? '')),
+  );
+  const paymentYearId = paymentYear?.academic_year_id;
+  const currentAcademicYearName = paymentYear?.academic_year_name;
 
   /**
    * The payment period for the current month, when the school's periods are
@@ -506,7 +521,7 @@ export function PaymentsView() {
 
     // The year covering today rather than whichever record happens to be first,
     // so a payment is not attributed to a year that has already closed.
-    const academicYearId = currentAcademicYearId;
+    const academicYearId = paymentYearId;
     if (!academicYearId) {
       toast({ title: 'Add an academic year first', variant: 'destructive' });
       return;
@@ -516,7 +531,8 @@ export function PaymentsView() {
     // none does.
     recordPayment.mutate(blocks.map((block) => ({
       learner_id: block.learner_id,
-      enrolment_id: Number(block.enrolment_id),
+      // No enrolment_id: the server uses the learner's enrolment in the
+      // chosen year, which is what decides their class and fees.
       payment_period_id: Number(block.payment_period_id),
       academic_year_id: academicYearId,
       payment_method_id: Number(block.payment_method_id),
@@ -545,12 +561,30 @@ export function PaymentsView() {
             open={addOpen}
             width="xl"
             title={totalPayments === 1 ? 'Record a payment' : `Record ${totalPayments} payments`}
-            description={`Recorded against ${currentAcademicYearName ?? 'the current academic year'}. Enrolment ID fills in automatically once a learner is selected.`}
+            description={`Credited to ${currentAcademicYearName ?? 'the current academic year'}. Choose an earlier year to pay off its arrears.`}
             onClose={() => setAddOpen(false)}
           >
             {/* tabIndex lets the form hold focus itself, so an arrow pressed
                 before anything is clicked still reaches the handler. */}
             <form ref={formRef} tabIndex={-1} onKeyDown={handleShortcut} onSubmit={submitPayment} className="space-y-4 outline-none">
+              <div className="flex flex-wrap items-center gap-2">
+                <label htmlFor="payment-academic-year" className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Academic year</label>
+                <select
+                  id="payment-academic-year"
+                  required
+                  value={paymentYearId ? String(paymentYearId) : ''}
+                  onChange={(e) => setChosenYearId(e.target.value)}
+                  className="field h-9 w-40 text-xs"
+                  data-testid="select-payment-academic-year"
+                >
+                  {!paymentYearId && <option value="">Academic year…</option>}
+                  {payableYears.map((year) => (
+                    <option key={year.academic_year_id} value={year.academic_year_id}>
+                      {year.academic_year_name}{year.academic_year_id === currentAcademicYearId ? ' (current)' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
               {blocks.map((block, blockIndex) => (
                 <div key={blockIndex} className="space-y-2 rounded-xl border border-border/60 p-3">
                   <div className="flex items-center justify-between">
@@ -572,13 +606,18 @@ export function PaymentsView() {
 
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <div>
-                      <LearnerAutocomplete placeholder="Search learner by name…" onSelect={(learner) => updateBlock(blockIndex, { learner_id: learner?.learner_id ?? '', enrolment_id: learner ? String(learner.enrolment_id) : '' })} />
+                      <LearnerAutocomplete placeholder="Search learner by name…" onSelect={(learner) => updateBlock(blockIndex, { learner_id: learner?.learner_id ?? '' })} />
                       {block.learner_id && <p className="mt-1 font-mono text-[10px] text-muted-foreground">Learner ID: {block.learner_id}</p>}
                     </div>
-                    <input required type="number" placeholder="Enrolment ID" readOnly value={block.enrolment_id} className="field bg-secondary/40" />
                     <select required value={block.payment_period_id} onChange={(e) => updateBlock(blockIndex, { payment_period_id: e.target.value })} className="field">
                       <option value="">Payment period…</option>
-                      {ref.paymentPeriods.data?.map((p) => <option key={p.payment_period_id} value={p.payment_period_id}>{p.period_name}</option>)}
+                      {ref.paymentPeriods.data?.map((p) => (
+                        <option key={p.payment_period_id} value={p.payment_period_id}>
+                          {p.period_name}
+                          {/* Allowed, but credit rather than settling a debt: the month is not owed yet. */}
+                          {paymentYear && !periodHasStarted(String(p.period_name), String(paymentYear.start_date).slice(0, 10), today) ? ' (paid ahead)' : ''}
+                        </option>
+                      ))}
                     </select>
                     <select required value={block.payment_method_id} onChange={(e) => updateBlock(blockIndex, { payment_method_id: e.target.value })} className="field">
                       <option value="">Payment method…</option>

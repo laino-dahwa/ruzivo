@@ -1,4 +1,4 @@
-export type ClassCategory = { class_category_id: number; school_id: string; class_name: string };
+export type ClassCategory = { class_category_id: number; school_id: string; class_name: string; sort_order: number };
 export type Gender = { gender_id: number; school_id: string; gender_name: string };
 export type AcademicYear = { academic_year_id: number; school_id: string; academic_year_name: string; start_date: string; end_date: string };
 export type PaymentPeriod = { payment_period_id: number; school_id: string; period_name: string };

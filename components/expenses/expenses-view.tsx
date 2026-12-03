@@ -6,6 +6,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { useToast } from '../../app/components/hooks/use-toast';
 import { useCurrentSchoolId } from '../../lib/client/current-school-id';
 import { formatCurrency } from '../../lib/currency';
+import { localDateKey } from '../../lib/dates';
 import { expensesApi } from '../../services/expenses';
 import type { Expense } from '../../types/reference-data';
 import { useSchoolReferenceData } from '../reference-data/use-school-reference-data';
@@ -126,7 +127,8 @@ export function ExpensesView() {
                       {ref.expenseCategories.data?.map((c) => <option key={c.expense_category_id} value={c.expense_category_id}>{c.expense_name}</option>)}
                     </select>
                     <input required type="number" min="1" placeholder="Amount" value={row.amount} onChange={(e) => updateRow(index, { amount: e.target.value })} className="field" />
-                    <input required type="date" value={row.expense_date} onChange={(e) => updateRow(index, { expense_date: e.target.value })} className="field" />
+                    {/* Today or earlier: an expense belongs to the period it was incurred in. */}
+                    <input required type="date" max={localDateKey()} value={row.expense_date} onChange={(e) => updateRow(index, { expense_date: e.target.value })} className="field" />
                     <input required placeholder="Description" value={row.description} onChange={(e) => updateRow(index, { description: e.target.value })} className="field" />
                   </div>
                 </div>

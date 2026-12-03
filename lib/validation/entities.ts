@@ -4,6 +4,7 @@
 // instead of surfacing as a raw constraint violation.
 
 import { isoDate, positiveAmount, positiveId, requiredText, type RecordError } from './bulk';
+import { localDateKey } from '../dates';
 
 export function validateLearners(records: Record<string, unknown>[]): RecordError[] {
   const errors: RecordError[] = [];
@@ -88,12 +89,21 @@ export function validateEmployees(records: Record<string, unknown>[]): RecordErr
   return errors;
 }
 
-export function validateExpenses(records: Record<string, unknown>[]): RecordError[] {
+/**
+ * `today` is 'YYYY-MM-DD' in the school's time. An expense belongs to the
+ * period it was incurred in, so it may be dated today or earlier but never in
+ * the future — December's expenses are recorded in December, not in April.
+ */
+export function validateExpenses(records: Record<string, unknown>[], today: string = localDateKey()): RecordError[] {
   const errors: RecordError[] = [];
   records.forEach((record, index) => {
     positiveId(record.expense_category_id, 'expense_category_id', index, errors);
     positiveAmount(record.amount, 'amount', index, errors);
+    const before = errors.length;
     isoDate(record.expense_date, 'expense_date', index, errors);
+    if (errors.length === before && String(record.expense_date).slice(0, 10) > today) {
+      errors.push({ index, field: 'expense_date', message: 'An expense cannot be dated in the future' });
+    }
     // description is nullable in the schema, so it is not required here.
   });
   return errors;
@@ -103,7 +113,11 @@ export function validatePayments(records: Record<string, unknown>[]): RecordErro
   const errors: RecordError[] = [];
   records.forEach((record, index) => {
     requiredText(record.learner_id, 'learner_id', index, errors);
-    positiveId(record.enrolment_id, 'enrolment_id', index, errors);
+    // Optional: the server works the enrolment out from the learner and the
+    // academic year (see resolveEnrolments in createNewPayment.ts).
+    if (record.enrolment_id !== undefined && record.enrolment_id !== null && record.enrolment_id !== '') {
+      positiveId(record.enrolment_id, 'enrolment_id', index, errors);
+    }
     positiveId(record.payment_period_id, 'payment_period_id', index, errors);
     positiveId(record.academic_year_id, 'academic_year_id', index, errors);
     positiveId(record.payment_method_id, 'payment_method_id', index, errors);

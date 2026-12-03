@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import {getPayments, getPaymentsPage} from "../../../../repositories/payment/read/getPayments"
 import { parseLimit } from "../../../../lib/pagination"
-import {createChargesWithPayments, PaymentLimitError, DeletedLearnerError} from "../../../../repositories/payment/create/createNewPayment"
+import {createChargesWithPayments, PaymentLimitError, DeletedLearnerError, EnrolmentYearError} from "../../../../repositories/payment/create/createNewPayment"
 import {deleteCharge} from "../../../../repositories/payment/delete/delete_payment"
 import { URLSearchParams } from "url";
 import { normalizeToArray, validationErrorBody } from "../../../../lib/validation/bulk";
@@ -17,7 +17,7 @@ export const runtime = "nodejs";
 
 type PaymentRecord = {
     learner_id: string;
-    enrolment_id: number;
+    enrolment_id?: number | null;
     payment_period_id: number;
     academic_year_id: number;
     payment_method_id: number;
@@ -46,7 +46,9 @@ async function schoolsOutsideScope(actor: Actor, records: PaymentRecord[]): Prom
         FROM unnest($1::varchar[], $2::bigint[], $3::bigint[], $4::bigint[], $5::bigint[], $6::bigint[])
           AS k(learner_id, enrolment_id, payment_period_id, academic_year_id, payment_method_id, income_category_id)
         JOIN learners l ON l.learner_id = k.learner_id
-        WHERE NOT EXISTS (SELECT 1 FROM enrolments e WHERE e.enrolment_id = k.enrolment_id AND e.learner_id = k.learner_id)
+        -- The enrolment is optional (the payment works it out from the year);
+        -- one that is sent must still be the learner's own.
+        WHERE (k.enrolment_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM enrolments e WHERE e.enrolment_id = k.enrolment_id AND e.learner_id = k.learner_id))
            OR NOT EXISTS (SELECT 1 FROM payment_periods pp WHERE pp.payment_period_id = k.payment_period_id AND pp.school_id = l.school_id)
            OR NOT EXISTS (SELECT 1 FROM academic_years ay WHERE ay.academic_year_id = k.academic_year_id AND ay.school_id = l.school_id)
            OR NOT EXISTS (SELECT 1 FROM payment_methods pm WHERE pm.payment_method_id = k.payment_method_id AND pm.school_id = l.school_id)
@@ -55,7 +57,7 @@ async function schoolsOutsideScope(actor: Actor, records: PaymentRecord[]): Prom
         `,
         [
             lines.map((l) => l.learner_id),
-            lines.map((l) => l.enrolment_id),
+            lines.map((l) => l.enrolment_id ?? null),
             lines.map((l) => l.payment_period_id),
             lines.map((l) => l.academic_year_id),
             lines.map((l) => l.payment_method_id),
@@ -217,8 +219,9 @@ export async function POST(request:Request){
             )
         }
 
-        // An archived learner is a rejected request, not a server fault.
-        if (error instanceof DeletedLearnerError) {
+        // An archived learner, or one not enrolled in the year being paid
+        // for, is a rejected request, not a server fault.
+        if (error instanceof DeletedLearnerError || error instanceof EnrolmentYearError) {
             return NextResponse.json(
                 { error: error.message },
                 { status: 400 }

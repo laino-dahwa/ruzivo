@@ -22,6 +22,8 @@ export type Balance = {
   charged: string;
   paid: string;
   balance: string;
+  /** The month has not started: what is paid is credit and nothing is owed yet. */
+  paid_ahead: boolean;
   period_name: string;
   academic_year_name: string;
 };
@@ -43,7 +45,8 @@ export type BalanceFilters = Omit<PaymentFilters, 'method_name'> & {
 
 export type CreateChargesWithPaymentsInput = {
   learner_id: string;
-  enrolment_id: number;
+  /** Optional: the server uses the learner's enrolment in academic_year_id. */
+  enrolment_id?: number;
   payment_period_id: number;
   academic_year_id: number;
   payment_method_id: number;

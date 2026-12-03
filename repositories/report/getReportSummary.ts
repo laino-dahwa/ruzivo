@@ -2,6 +2,7 @@ import { query } from "../../lib/db";
 import { REPORT_TIMEZONE } from "../../lib/reportTimezone";
 import { dateWindow, periodFilter, scopeParams, timestampWindow, type ReportScope } from "../../lib/reports/scope";
 import { PAID_TOWARD_FEE } from "../payment/read/paidTowardFee";
+import { periodRowStartedSql, todayInTimezoneSql } from "../../lib/periods/periodStart";
 
 export type ReportSummary = {
     totalPayments: number;
@@ -49,11 +50,14 @@ export async function getReportSummary(
                 COALESCE(fd.amount, ic.income_limit) - COALESCE(paid.total, 0) AS balance
             FROM fee_decisions fd
             JOIN income_categories ic ON ic.income_category_id = fd.income_category_id
+            JOIN payment_periods pp ON pp.payment_period_id = fd.payment_period_id
+            JOIN academic_years ay ON ay.academic_year_id = fd.academic_year_id
             ${PAID_TOWARD_FEE}
             WHERE fd.school_id = $1
               AND fd.decision = 'ACCEPTED'
               AND ${timestampWindow("fd.decided_at")}
               AND ${periodFilter("fd.payment_period_id")}
+              AND ${periodRowStartedSql("pp", "ay", todayInTimezoneSql("$5"))}
               AND COALESCE(fd.amount, ic.income_limit) - COALESCE(paid.total, 0) > 0
         )
         SELECT COALESCE(SUM(balance), 0) AS total FROM owing

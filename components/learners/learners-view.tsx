@@ -6,6 +6,7 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useToast } from '../../app/components/hooks/use-toast';
 import { useCurrentSchoolId } from '../../lib/client/current-school-id';
 import { learnersApi } from '../../services/learners';
+import { currentAcademicYear } from '../../lib/client/current-academic-year';
 import type { CreateLearnerInput, Learner, UpdateLearnerInput } from '../../types/learner';
 import { useSchoolReferenceData } from '../reference-data/use-school-reference-data';
 import { SectionHeading } from '../shared/section-heading';
@@ -37,19 +38,23 @@ export function LearnersView() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const ref = useSchoolReferenceData(schoolId);
-  const [filters, setFilters] = useState({ learner_id: '', class_name: '', gender_name: '', academic_year: '' });
+  // academic_year null = "the current year" until someone picks one; '' = all years.
+  const [filters, setFilters] = useState<{ learner_id: string; class_name: string; gender_name: string; academic_year: string | null }>({ learner_id: '', class_name: '', gender_name: '', academic_year: null });
+  // Defaults to the year covering today, so after a rollover each learner is
+  // listed once, in their current class, rather than once per year.
+  const yearFilter = filters.academic_year ?? currentAcademicYear(ref.academicYears.data)?.academic_year_name ?? '';
   const [rows, setRows] = useState<LearnerRow[]>([emptyLearnerRow()]);
   const [pendingDelete, setPendingDelete] = useState<Learner | null>(null);
   const [editing, setEditing] = useState<Learner | null>(null);
   const [addOpen, setAddOpen] = useState(false);
 
   const learnersQuery = useQuery({
-    queryKey: ['learners', filters],
+    queryKey: ['learners', { ...filters, academic_year: yearFilter }],
     queryFn: () => learnersApi.list({
       learner_id: filters.learner_id || null,
       class_name: filters.class_name || null,
       gender_name: filters.gender_name || null,
-      academic_year: filters.academic_year || null,
+      academic_year: yearFilter || null,
     }),
   });
 
@@ -191,7 +196,7 @@ export function LearnersView() {
               </div>
               <div>
                 <label className="mb-1 block text-[10px] font-semibold text-muted-foreground">Academic year</label>
-                <select value={filters.academic_year} onChange={(e) => setFilters((f) => ({ ...f, academic_year: e.target.value }))} className="field h-9 w-36 text-xs">
+                <select value={yearFilter} onChange={(e) => setFilters((f) => ({ ...f, academic_year: e.target.value }))} className="field h-9 w-36 text-xs">
                   <option value="">All</option>
                   {ref.academicYears.data?.map((a) => <option key={a.academic_year_id} value={a.academic_year_name}>{a.academic_year_name}</option>)}
                 </select>
@@ -203,7 +208,7 @@ export function LearnersView() {
                     learner_id: filters.learner_id || null,
                     class_name: filters.class_name || null,
                     gender_name: filters.gender_name || null,
-                    academic_year: filters.academic_year || null,
+                    academic_year: yearFilter || null,
                   })}
                 />
               </div>

@@ -114,7 +114,8 @@ export function OwingView() {
                   <tr key={index}>
                     <td className="px-3 py-2">{balance.first_name} {balance.last_name}</td>
                     <td className="px-3 py-2">{balance.income_name}</td>
-                    <td className="px-3 py-2">{balance.period_name}</td>
+                    {/* The year too: after a rollover, January 2026 arrears and January 2027 sit side by side. */}
+                    <td className="px-3 py-2">{balance.period_name} {balance.academic_year_name}</td>
                     <td className="px-3 py-2">{formatCurrency(balance.charged)}</td>
                     <td className="px-3 py-2">{formatCurrency(balance.paid)}</td>
                     <td className={`px-3 py-2 font-semibold ${Number(balance.balance) > 0 ? 'text-destructive' : 'text-primary'}`}>{formatCurrency(balance.balance)}</td>

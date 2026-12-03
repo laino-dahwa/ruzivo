@@ -11,13 +11,19 @@ export function LearnerAutocomplete({ onSelect, placeholder }: { onSelect: (lear
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const directoryQuery = useQuery({ queryKey: ['learners', 'directory'], queryFn: () => learnersApi.list() });
+  // The directory has one row per enrolment, newest year first; after a year
+  // rollover a learner has one per year, so keep only their latest.
+  const directory = useMemo(() => {
+    const seen = new Set<string>();
+    return (directoryQuery.data ?? []).filter((learner) => !seen.has(learner.learner_id) && !!seen.add(learner.learner_id));
+  }, [directoryQuery.data]);
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
-    return (directoryQuery.data ?? [])
+    return directory
       .filter((learner) => `${learner.first_name} ${learner.last_name}`.toLowerCase().includes(q) || learner.learner_id.toLowerCase().includes(q))
       .slice(0, 8);
-  }, [query, directoryQuery.data]);
+  }, [query, directory]);
 
   const choose = (learner: Learner) => {
     setQuery(`${learner.first_name} ${learner.last_name}`);

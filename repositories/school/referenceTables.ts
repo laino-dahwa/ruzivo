@@ -15,7 +15,7 @@ export const GENDERS: ReferenceTable = {
 export const CLASS_CATEGORIES: ReferenceTable = {
   table: "class_categories",
   idColumn: "class_category_id",
-  editableColumns: ["class_name"],
+  editableColumns: ["class_name", "sort_order"],
   dependents: [
     { table: "enrolments", column: "class_category_id", noun: "enrolment" },
     { table: "income_category_classes", column: "class_category_id", noun: "fee configuration" },

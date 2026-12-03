@@ -118,6 +118,8 @@ function table(headers: string[], rows: string[][], numeric: number[] = []) {
 const statusPill = (status: unknown) =>
   status === 'FULLY_PAID'
     ? '<span class="pill ok">Paid</span>'
+    : status === 'PAID_AHEAD'
+      ? '<span class="pill ok">Paid ahead</span>'
     : status === 'PARTIALLY_PAID'
       ? '<span class="pill part">Part paid</span>'
       : '<span class="pill none">Not paid</span>';

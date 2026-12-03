@@ -2,6 +2,7 @@ import { query } from "../../lib/db";
 import { REPORT_TIMEZONE } from "../../lib/reportTimezone";
 import { periodFilter, scopeParams, timestampWindow, type ReportScope } from "../../lib/reports/scope";
 import { PAID_TOWARD_FEE } from "../payment/read/paidTowardFee";
+import { periodRowStartedSql, todayInTimezoneSql } from "../../lib/periods/periodStart";
 
 export type OwingReportRow = {
     charge_id: number;
@@ -55,6 +56,9 @@ const OWING_CTE = `
           AND fd.decision = 'ACCEPTED'
           AND ${timestampWindow("fd.decided_at")}
           AND ${periodFilter("fd.payment_period_id")}
+          -- Only periods that have started: a month paid ahead is credit,
+          -- not a debt, until it begins.
+          AND ${periodRowStartedSql("pp", "ay", todayInTimezoneSql("$5"))}
           AND COALESCE(fd.amount, ic.income_limit) - COALESCE(paid.total, 0) > 0
     )
 `;

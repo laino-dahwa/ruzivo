@@ -4,7 +4,9 @@ import { CLASS_CATEGORIES } from "../referenceTables";
 export type UpdateClassCategoryInput = {
   school_id: string;
   class_category_id: number;
-  class_name: string;
+  class_name?: string;
+  /** Position in the promotion order (ECD A -> ECD B -> ...). */
+  sort_order?: number;
 };
 
 /**

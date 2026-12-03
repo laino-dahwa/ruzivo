@@ -1,6 +1,7 @@
 import { query, transaction } from "../../lib/db";
 import { logAuditWithin } from "../audit/writeAuditLog";
 import { periodLabel } from "../../lib/payroll/compute";
+import { localDateKey } from "../../lib/dates";
 
 export class PayrollError extends Error {
   constructor(message: string) {
@@ -42,7 +43,15 @@ function periodEndDate(year: number, month: number): string {
  * not a pile of attempts; the audit entry records that it was re-run and by
  * whom.
  */
-export async function runPayroll(input: RunPayrollInput) {
+export async function runPayroll(input: RunPayrollInput, today: string = localDateKey()) {
+  // Expenses belong to the period they are incurred in and are never dated
+  // ahead: a month that has not started cannot be paid yet, and the current
+  // month's wage bill is dated today rather than at a month end still to come.
+  const monthStart = `${input.period_year}-${String(input.period_month).padStart(2, "0")}-01`;
+  if (monthStart > today) {
+    throw new PayrollError(`${periodLabel(input.period_year, input.period_month)} has not started yet, so its payroll cannot be generated.`);
+  }
+
   return transaction(async (client) => {
     const eligible = await client.query(
       `
@@ -134,7 +143,8 @@ export async function runPayroll(input: RunPayrollInput) {
     );
 
     const description = `Payroll for ${periodLabel(input.period_year, input.period_month)} — ${eligible.rowCount} staff`;
-    const expenseDate = periodEndDate(input.period_year, input.period_month);
+    const monthEnd = periodEndDate(input.period_year, input.period_month);
+    const expenseDate = monthEnd > today ? today : monthEnd;
 
     // Updated in place on a re-run. Posting a second expense would double the
     // month's wage bill in the reports and the dashboard.

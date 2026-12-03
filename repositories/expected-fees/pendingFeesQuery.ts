@@ -1,3 +1,5 @@
+import { periodStartedSql } from "../../lib/periods/periodStart";
+
 /**
  * The expected fees engine: which fees the system suggests a learner should
  * be paying, that nobody has acted on yet. One row per learner x fee x
@@ -112,6 +114,9 @@ export const pendingFeesCte = (todayParam: string) => `
         JOIN period_months pm_prior ON pm_prior.payment_period_id = prior.payment_period_id
         WHERE prior.learner_id = l.learner_id
           AND prior.income_category_id = ic.income_category_id
+          -- Within the same academic year: an optional fee taken up in 2026
+          -- does not carry itself into 2027; it is taken up afresh.
+          AND prior.academic_year_id = ay.academic_year_id
           AND prior.decision = 'ACCEPTED'
           AND pm_prior.month_number < pm_now.month_number
       )
@@ -146,14 +151,6 @@ export const pendingFeesCte = (todayParam: string) => `
       -- Month-named periods are suggested once their month has started; the
       -- month falls in the academic year's first calendar year when it is on
       -- or after the year's starting month, otherwise in the next one.
-      AND (
-        pm.month_number IS NULL
-        OR make_date(
-             EXTRACT(YEAR FROM candidate.year_start)::int
-               + CASE WHEN pm.month_number < EXTRACT(MONTH FROM candidate.year_start)::int THEN 1 ELSE 0 END,
-             pm.month_number,
-             1
-           ) <= ${todayParam}::date
-      )
+      AND ${periodStartedSql("pm.month_number", "candidate.year_start", todayParam)}
   )
 `;

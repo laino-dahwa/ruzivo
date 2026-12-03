@@ -4,7 +4,12 @@ import { formatCurrency } from "../../../lib/currency";
 
 export type CreateChargesWithPaymentsInput = {
   learner_id: string;
-  enrolment_id: number;
+  /**
+   * Ignored when it disagrees with the year: the enrolment is always the
+   * learner's enrolment in `academic_year_id` (see resolveEnrolments). Kept
+   * so older callers that still send it go on working.
+   */
+  enrolment_id?: number | null;
   payment_period_id: number;
   academic_year_id: number;
   payment_method_id: number;
@@ -50,6 +55,51 @@ export class DeletedLearnerError extends Error {
     this.name = "DeletedLearnerError";
     this.learnerIds = learnerIds;
   }
+}
+
+/**
+ * Raised when a payment is for a year the learner was not enrolled in — for
+ * instance a 2027 payment for a learner who completed in 2026, or a 2026
+ * arrears payment for a learner who only joined in 2027.
+ */
+export class EnrolmentYearError extends Error {
+  constructor(learnerIds: string[], yearNames: string[]) {
+    super(`Learner ${learnerIds.join(", ")} is not enrolled in ${[...new Set(yearNames)].join(", ")}.`);
+    this.name = "EnrolmentYearError";
+  }
+}
+
+/**
+ * The payment is credited to the year it names, so its charge must hang off
+ * the learner's enrolment in THAT year: their class that year decides which
+ * fees apply, and Balances groups by it. The client's enrolment_id is not
+ * trusted for this — after a rollover a learner has one enrolment per year,
+ * and the learner picker cannot know which one the cashier means.
+ */
+async function resolveEnrolments(
+  client: PoolClient,
+  inputs: CreateChargesWithPaymentsInput[],
+): Promise<(CreateChargesWithPaymentsInput & { enrolment_id: number })[]> {
+  const result = await client.query(
+    `
+    SELECT k.ord::int AS ord, e.enrolment_id::int AS enrolment_id, ay.academic_year_name
+    FROM unnest($1::varchar[], $2::bigint[]) WITH ORDINALITY AS k(learner_id, academic_year_id, ord)
+    LEFT JOIN enrolments e ON e.learner_id = k.learner_id AND e.academic_year_id = k.academic_year_id
+    LEFT JOIN academic_years ay ON ay.academic_year_id = k.academic_year_id
+    ORDER BY k.ord
+    `,
+    [inputs.map((input) => input.learner_id), inputs.map((input) => input.academic_year_id)],
+  );
+
+  const missing = result.rows.filter((row) => row.enrolment_id === null);
+  if (missing.length > 0) {
+    throw new EnrolmentYearError(
+      missing.map((row) => inputs[row.ord - 1].learner_id),
+      missing.map((row) => String(row.academic_year_name ?? "that academic year")),
+    );
+  }
+
+  return inputs.map((input, index) => ({ ...input, enrolment_id: Number(result.rows[index].enrolment_id) }));
 }
 
 async function assertLearnersActive(client: PoolClient, inputs: CreateChargesWithPaymentsInput[]): Promise<void> {
@@ -426,9 +476,9 @@ async function assertWithinLimits(client: PoolClient, inputs: CreateChargesWithP
 export async function createChargesWithPayments(
   input: CreateChargesWithPaymentsInput | CreateChargesWithPaymentsInput[]
 ) {
-  const inputs = Array.isArray(input) ? input : [input];
+  const requested = Array.isArray(input) ? input : [input];
 
-  const hasWork = inputs.some(
+  const hasWork = requested.some(
     (entry) => entry.income_categories.length > 0
   );
 
@@ -439,7 +489,11 @@ export async function createChargesWithPayments(
   return transaction(async (client) => {
     // Runs inside the same transaction as the inserts, so a learner cannot
     // be deleted between this check and the charge/payment rows being written.
-    await assertLearnersActive(client, inputs);
+    await assertLearnersActive(client, requested);
+
+    // Every check below (which fees apply to the learner's class) and every
+    // charge written uses the enrolment for the year being paid.
+    const inputs = await resolveEnrolments(client, requested);
 
     // Runs inside the same transaction as the inserts, so the balance a
     // payment is validated against cannot change before it is written.
