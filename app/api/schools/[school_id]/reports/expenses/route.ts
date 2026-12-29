@@ -1,3 +1,4 @@
+import { resolveExpenseScope } from '../../../../../../lib/reports/expenseScope';
 import { NextResponse } from "next/server";
 import { guardSchool } from "../../../../../../lib/auth/guard";
 import { getExpensesReport } from "../../../../../../repositories/report/getExpensesReport";
@@ -24,12 +25,14 @@ export async function GET(request: Request, { params }: Params) {
         const { searchParams } = new URL(request.url);
 
         const { date, error } = parseReportDate(searchParams);
-        const { scope } = parseReportScope(searchParams);
+        const { scope, error: scopeError } = parseReportScope(searchParams);
+        if (!scope) return NextResponse.json({ error: scopeError }, { status: 400 });
+        const resolved = await resolveExpenseScope(school_id, scope, searchParams.get("academic_year_id"));
         if (error) {
             return NextResponse.json({ error }, { status: 400 });
         }
 
-        const { rows, total } = await getExpensesReport(school_id, scope!);
+        const { rows, total } = await getExpensesReport(school_id, resolved.scope);
 
         if (isPdfFormat(searchParams)) {
             const [schools, logo] = await Promise.all([

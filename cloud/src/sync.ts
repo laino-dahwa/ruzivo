@@ -39,7 +39,7 @@ export type PutBlob = (key: string, bytes: Uint8Array, contentType: string) => P
  */
 // Older versions stay accepted after a newer one is added: a computer that
 // has not upgraded yet keeps syncing, it just has fewer columns to send.
-export const SUPPORTED_MIGRATIONS = new Set(['014_sync_outbox', '015_fee_decisions', '016_academic_year_rollover']);
+export const SUPPORTED_MIGRATIONS = new Set(['014_sync_outbox', '015_fee_decisions', '016_academic_year_rollover', '017_academic_year_selection']);
 
 /** How far a batch's timestamp may be from the Worker's clock. */
 const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;

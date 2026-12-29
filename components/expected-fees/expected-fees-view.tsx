@@ -1,10 +1,11 @@
 'use client';
 
+import { useAcademicYear } from '../layout/academic-year';
+
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, Check, CircleDollarSign, HandCoins, RotateCcw, ShieldAlert, Users } from 'lucide-react';
 import { useCurrentSchoolId } from '../../lib/client/current-school-id';
-import { currentAcademicYear } from '../../lib/client/current-academic-year';
 import { formatCurrency } from '../../lib/currency';
 import {
   feeKeyOf,
@@ -69,6 +70,7 @@ type BulkAccept = { scope: 'card' | 'filtered'; keys: FeeKey[]; total: number; l
  * and the decisions already made, which is where they are undone.
  */
 export function ExpectedFeesView() {
+  const activeYear = useAcademicYear();
   const { schoolId } = useCurrentSchoolId();
   const ref = useSchoolReferenceData(schoolId);
   const queryClient = useQueryClient();
@@ -88,7 +90,7 @@ export function ExpectedFeesView() {
   const [denyTarget, setDenyTarget] = useState<DenyTarget | null>(null);
   const [bulkAccept, setBulkAccept] = useState<BulkAccept | null>(null);
 
-  const defaultYearId = currentAcademicYear(ref.academicYears.data)?.academic_year_id;
+  const defaultYearId = activeYear?.academic_year_id;
   const yearId = yearChoice ?? (defaultYearId != null ? String(defaultYearId) : '');
 
   const filters: ExpectedFeeFilters = {

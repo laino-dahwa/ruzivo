@@ -26,7 +26,7 @@ export async function getReportBreakdown(
     // payment period, so a period report dates them instead.
     expenseScope: ReportScope = scope,
 ): Promise<ReportBreakdown> {
-    const params = [...scopeParams(school_id, scope), REPORT_TIMEZONE];
+    const params = [...scopeParams(school_id, scope), REPORT_TIMEZONE, scope.academicYearId ?? null];
     const expenseParams = [school_id, expenseScope.start, expenseScope.end];
 
     const incomeResult = await query(

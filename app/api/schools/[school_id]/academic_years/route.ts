@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { guardSchool, requireAuth } from "../../../../../lib/auth/guard";
-import {getAcademicYears} from "../../../../../repositories/school/read/getAcademicYears"
+import {getAcademicYears, setDefaultYear} from "../../../../../repositories/school/read/getAcademicYears"
 import { createAcademicYear } from "@/repositories/school/create/createAcademicYear";
 import { UpdateAcademicYear } from "@/repositories/school/update/updateAcademicYears";
 
@@ -153,4 +153,17 @@ export async function DELETE(request:Request,{ params }:Params){
         console.error("Delete failed :",error)
         return NextResponse.json({ error:"Delete failed" }, { status:500 })
     }
+}
+
+export async function PUT(request: Request, { params }: Params) {
+    const auth = await guardSchool(request, "school.manage", (await params).school_id);
+    if (!auth.ok) return auth.response;
+    const id = (await request.json().catch(() => null))?.academic_year_id;
+    if (id !== null && (!Number.isSafeInteger(id) || id <= 0)) {
+        return NextResponse.json({ error: "Invalid academic year." }, { status: 400 });
+    }
+    if (!await setDefaultYear(auth.school_id, id)) {
+        return NextResponse.json({ error: "Academic year not found for this school." }, { status: 404 });
+    }
+    return new NextResponse(null, { status: 204 });
 }

@@ -7,7 +7,7 @@ import { learnersApi } from '../../services/learners';
 import type { Learner } from '../../types/learner';
 
 // Autocomplete over all learners; resolves a typed name back to its learner_id for the API.
-export function LearnerAutocomplete({ onSelect, placeholder }: { onSelect: (learner: Learner | null) => void; placeholder?: string }) {
+export function LearnerAutocomplete({ onSelect, placeholder, academicYear }: { academicYear?: string; onSelect: (learner: Learner | null) => void; placeholder?: string }) {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const directoryQuery = useQuery({ queryKey: ['learners', 'directory'], queryFn: () => learnersApi.list() });
@@ -15,8 +15,8 @@ export function LearnerAutocomplete({ onSelect, placeholder }: { onSelect: (lear
   // rollover a learner has one per year, so keep only their latest.
   const directory = useMemo(() => {
     const seen = new Set<string>();
-    return (directoryQuery.data ?? []).filter((learner) => !seen.has(learner.learner_id) && !!seen.add(learner.learner_id));
-  }, [directoryQuery.data]);
+    return (directoryQuery.data ?? []).filter(row => !academicYear || row.curent_year === academicYear).filter((learner) => !seen.has(learner.learner_id) && !!seen.add(learner.learner_id));
+  }, [directoryQuery.data, academicYear]);
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];

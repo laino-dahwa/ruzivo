@@ -1,5 +1,7 @@
 'use client';
 
+import { useAcademicYear } from '../layout/academic-year';
+
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, FileText, Users, Wallet } from 'lucide-react';
@@ -44,8 +46,21 @@ export function PayrollView() {
   const queryClient = useQueryClient();
 
   const now = new Date();
-  const [month, setMonth] = useState(now.getMonth() + 1);
-  const [year, setYear] = useState(now.getFullYear());
+  const activeYear = useAcademicYear();
+  const firstMonth = activeYear?.start_date.slice(0, 7);
+  const lastMonth = activeYear?.end_date.slice(0, 7);
+  const currentMonth = monthKey(now.getFullYear(), now.getMonth() + 1);
+  const initial = firstMonth && currentMonth < firstMonth ? firstMonth :
+    lastMonth && currentMonth > lastMonth ? lastMonth : currentMonth;
+  const [month, setMonth] = useState(Number(initial.slice(5)));
+  const [year, setYear] = useState(Number(initial.slice(0, 4)));
+  function monthKey(y: number, m: number) {
+    return y + '-' + String(m).padStart(2, '0');
+  }
+  function included(y: number, m: number) {
+    const key = monthKey(y, m);
+    return (!firstMonth || key >= firstMonth) && (!lastMonth || key <= lastMonth);
+  }
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
   const [savedId, setSavedId] = useState<number | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -59,6 +74,7 @@ export function PayrollView() {
   const runs = useQuery({
     queryKey: ['payroll-runs', schoolId],
     queryFn: () => payrollApi.listRuns(schoolId!),
+    select: rows => rows.filter(run => included(run.period_year, run.period_month)),
     enabled: !!schoolId,
   });
 
@@ -130,7 +146,9 @@ export function PayrollView() {
   }, [employees.data]);
 
   const existingRun = runs.data?.find((run) => run.period_year === year && run.period_month === month);
-  const years = Array.from({ length: 7 }, (_, index) => now.getFullYear() - 3 + index);
+  const years = firstMonth && lastMonth
+    ? Array.from({ length: Number(lastMonth.slice(0, 4)) - Number(firstMonth.slice(0, 4)) + 1 }, (_, i) => Number(firstMonth.slice(0, 4)) + i)
+    : Array.from({ length: 7 }, (_, index) => now.getFullYear() - 3 + index);
 
   return (
     <>
@@ -154,12 +172,16 @@ export function PayrollView() {
               <div>
                 <label className="mb-1 block text-[10px] font-semibold text-muted-foreground">Month</label>
                 <select value={month} onChange={(e) => setMonth(Number(e.target.value))} className="field h-9 w-40 text-xs" data-testid="select-payroll-month">
-                  {MONTH_NAMES.map((name, index) => <option key={name} value={index + 1}>{name}</option>)}
+                  {MONTH_NAMES.map((name, index) => included(year, index + 1) && <option key={name} value={index + 1}>{name}</option>)}
                 </select>
               </div>
               <div>
                 <label className="mb-1 block text-[10px] font-semibold text-muted-foreground">Year</label>
-                <select value={year} onChange={(e) => setYear(Number(e.target.value))} className="field h-9 w-28 text-xs" data-testid="select-payroll-year">
+                <select value={year} onChange={(e) => {
+                  const next = Number(e.target.value);
+                  setYear(next);
+                  if (!included(next, month)) setMonth(MONTH_NAMES.findIndex((_, i) => included(next, i + 1)) + 1);
+                }} className="field h-9 w-28 text-xs" data-testid="select-payroll-year">
                   {years.map((value) => <option key={value} value={value}>{value}</option>)}
                 </select>
               </div>
@@ -167,7 +189,7 @@ export function PayrollView() {
               <button
                 type="button"
                 onClick={() => generate.mutate()}
-                disabled={generate.isPending || totals.onPayroll === 0}
+                disabled={monthKey(year, month) > currentMonth || generate.isPending || totals.onPayroll === 0}
                 className="button-lift flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground disabled:opacity-60"
                 data-testid="button-generate-payslips"
               >

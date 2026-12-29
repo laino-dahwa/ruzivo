@@ -1,5 +1,7 @@
 'use client';
 
+import { useAcademicYear } from '../layout/academic-year';
+
 import { useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
@@ -19,7 +21,7 @@ type WindowKey = 'month' | 'year' | 'all';
 
 const WINDOWS: { key: WindowKey; label: string }[] = [
   { key: 'month', label: 'This month' },
-  { key: 'year', label: 'This year' },
+  { key: 'year', label: 'Academic year' },
   { key: 'all', label: 'All time' },
 ];
 
@@ -41,11 +43,13 @@ function scopeFor(key: WindowKey): { start?: string; end?: string } {
 
 export function OverviewView() {
   const { schoolId } = useCurrentSchoolId();
-  const [window, setWindow] = useState<WindowKey>('month');
+  const year = useAcademicYear();
+  const [window, setWindow] = useState<WindowKey>(year ? 'year' : 'month');
+  const scope = window === 'year' && year ? { academicYearId: Number(year.academic_year_id) } : scopeFor(window);
 
   const overview = useQuery({
-    queryKey: ['overview', schoolId, window],
-    queryFn: () => reportsApi.overview(schoolId!, scopeFor(window)),
+    queryKey: ['overview', schoolId, window, scope],
+    queryFn: () => reportsApi.overview(schoolId!, scope),
     enabled: !!schoolId,
     // Holds the previous window's figures while the new one loads, so
     // switching does not blank the page and jump the layout.
@@ -58,7 +62,7 @@ export function OverviewView() {
   const debtors = useMemo(() => topDebtors(data?.owing.rows ?? []), [data?.owing.rows]);
   const trend = useMemo(() => rollUpDaily(data?.breakdown.daily ?? []), [data?.breakdown.daily]);
 
-  const windowLabel = WINDOWS.find((entry) => entry.key === window)?.label.toLowerCase() ?? '';
+  const windowLabel = window === 'year' && year ? 'in ' + year.academic_year_name : WINDOWS.find((entry) => entry.key === window)?.label.toLowerCase() ?? '';
 
   return (
     <>

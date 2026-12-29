@@ -7,7 +7,7 @@
  * month inside its academic year. A year may straddle two calendar years
  * (e.g. September–August): a month before the year's starting month falls in
  * the following calendar year. Periods named anything else (terms, quarters)
- * carry no dates, so they are always treated as started.
+ * carry no dates, so they start when the academic year opens.
  *
  * These return SQL fragments; the arguments are SQL expressions, never values.
  */
@@ -30,9 +30,9 @@ export function periodStartSql(monthExpr: string, yearStartExpr: string): string
     ) END`;
 }
 
-/** TRUE when the period has started on or before `todayExpr` (always TRUE for periods that are not months). */
+/** TRUE when the period has started on or before `todayExpr` (never before the year opens). */
 export function periodStartedSql(monthExpr: string, yearStartExpr: string, todayExpr: string): string {
-  return `(${monthExpr} IS NULL OR ${periodStartSql(monthExpr, yearStartExpr)} <= ${todayExpr}::date)`;
+  return `(${yearStartExpr} <= ${todayExpr}::date AND (${monthExpr} IS NULL OR ${periodStartSql(monthExpr, yearStartExpr)} <= ${todayExpr}::date))`;
 }
 
 /**
@@ -73,5 +73,5 @@ export function periodStartDate(periodName: string, academicYearStart: string): 
 /** True when the period has started on or before `today` ('YYYY-MM-DD'). */
 export function periodHasStarted(periodName: string, academicYearStart: string, today: string): boolean {
   const start = periodStartDate(periodName, academicYearStart);
-  return start === null || start <= today;
+  return academicYearStart <= today && (start === null || start <= today);
 }

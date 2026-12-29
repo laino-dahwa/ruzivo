@@ -11,8 +11,8 @@ import type { StatementData } from "./renderDocumentPdf";
  * than no statement at all. `only_outstanding` is false here because a
  * statement has to show what was settled too, not just what is still due.
  */
-export async function buildStatementFor(school_id: string, learner_id: string): Promise<StatementData> {
-  const rows = await getBalances(school_id, learner_id, null, null, null, null, null, false);
+export async function buildStatementFor(school_id: string, learner_id: string, year: string | null = null): Promise<StatementData> {
+  const rows = await getBalances(school_id, learner_id, null, null, year, null, null, false);
 
   let totalCharged = 0;
   let totalPaid = 0;

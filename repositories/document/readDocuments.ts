@@ -1,3 +1,4 @@
+import { REPORT_TIMEZONE } from '../../lib/reportTimezone';
 import { query } from "../../lib/db";
 
 export type DocumentSummary = {
@@ -13,7 +14,7 @@ export type DocumentSummary = {
 };
 
 /** The issue history — what the school has sent out, newest first. */
-export async function listDocuments(school_id: string, filters: { learner_id?: string | null; document_type?: string | null } = {}) {
+export async function listDocuments(school_id: string, filters: { academic_year_id?: string | null; learner_id?: string | null; document_type?: string | null } = {}) {
   const result = await query(
     `
     SELECT
@@ -31,10 +32,15 @@ export async function listDocuments(school_id: string, filters: { learner_id?: s
     WHERE d.school_id = $1
       AND ($2::text IS NULL OR d.learner_id = $2::text)
       AND ($3::text IS NULL OR d.document_type = $3::text)
+      AND ($4::text IS NULL OR d.academic_year_id::text = $4 OR
+        (d.academic_year_id IS NULL AND EXISTS (
+          SELECT 1 FROM academic_years y WHERE y.school_id = d.school_id AND y.academic_year_id::text = $4
+          AND (d.issued_at AT TIME ZONE $5)::date BETWEEN y.start_date AND y.end_date
+        )))
     ORDER BY d.issued_at DESC, d.document_id DESC
     LIMIT 200
     `,
-    [school_id, filters.learner_id ?? null, filters.document_type ?? null]
+    [school_id, filters.learner_id ?? null, filters.document_type ?? null, filters.academic_year_id ?? null, REPORT_TIMEZONE]
   );
 
   return result.rows as DocumentSummary[];

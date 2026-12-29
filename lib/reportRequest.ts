@@ -49,13 +49,18 @@ export function isPdfFormat(searchParams: URLSearchParams): boolean {
  * Absent, or date=all, means every date.
  */
 export function parseReportScope(searchParams: URLSearchParams): { scope: ReportScope | null; error?: string } {
+    const year = searchParams.get("academic_year_id");
+    if (year !== null && (!Number.isSafeInteger(Number(year)) || Number(year) <= 0)) {
+        return { scope: null, error: "Invalid academic_year_id." };
+    }
+    const academic = year ? { academicYearId: Number(year) } : {};
     const periodRaw = searchParams.get("payment_period_id");
     if (periodRaw && periodRaw !== "null") {
         const paymentPeriodId = Number(periodRaw);
         if (!Number.isInteger(paymentPeriodId) || paymentPeriodId <= 0) {
             return { scope: null, error: "Invalid payment_period_id." };
         }
-        return { scope: { start: null, end: null, paymentPeriodId } };
+        return { scope: { ...academic, start: null, end: null, paymentPeriodId } };
     }
 
     const startRaw = searchParams.get("start");
@@ -68,12 +73,12 @@ export function parseReportScope(searchParams: URLSearchParams): { scope: Report
         if (start.date && end.date && start.date > end.date) {
             return { scope: null, error: "The start date must not be after the end date." };
         }
-        return { scope: { start: start.date, end: end.date, paymentPeriodId: null } };
+        return { scope: { ...academic, start: start.date, end: end.date, paymentPeriodId: null } };
     }
 
     const { date, error } = parseReportDate(searchParams);
     if (error) return { scope: null, error };
-    return { scope: scopeForDate(date) };
+    return { scope: { ...scopeForDate(date), ...academic } };
 }
 
 function readDate(raw: string | null): { date: string | null; error?: string } {

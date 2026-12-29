@@ -51,7 +51,7 @@ export const TABLES: Record<string, TableSpec> = {
   payment_periods: { pk: ['payment_period_id'], char: ['school_id'] },
   expense_categories: { pk: ['expense_category_id'], char: ['school_id'] },
   income_categories: { pk: ['income_category_id'], char: ['school_id'], money: ['income_limit'] },
-  academic_years: { pk: ['academic_year_id'], char: ['school_id'] },
+  academic_years: { exclude: ['is_default'], pk: ['academic_year_id'], char: ['school_id'] },
   roles: { pk: ['role_id'], char: ['school_id'] },
   employees: {
     pk: ['employee_id'],
@@ -82,6 +82,7 @@ export const TABLES: Record<string, TableSpec> = {
     money: ['basic_salary', 'transport_allowance', 'housing_allowance', 'paye_deduction', 'pension_deduction'],
   },
   documents: {
+    exclude: ['academic_year_id'],
     pk: ['document_id'],
     char: ['school_id'],
     timestamps: ['issued_at'],

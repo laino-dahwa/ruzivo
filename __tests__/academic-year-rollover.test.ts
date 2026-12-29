@@ -192,7 +192,8 @@ describe("when a period starts", () => {
     expect(periodStartDate("Term 1", "2026-01-01")).toBeNull();
     expect(periodHasStarted("May", "2026-01-01", "2026-04-30")).toBe(false);
     expect(periodHasStarted("May", "2026-01-01", "2026-05-01")).toBe(true);
-    expect(periodHasStarted("Term 1", "2026-01-01", "2020-01-01")).toBe(true);
+    expect(periodHasStarted("Term 1", "2027-01-01", "2026-12-31")).toBe(false);
+    expect(periodHasStarted("Term 1", "2027-01-01", "2027-01-01")).toBe(true);
   });
 });
 
@@ -286,6 +287,23 @@ describe("payments are credited to the year they name", () => {
 });
 
 describe("nothing is owed for the future", () => {
+  it("credits a future academic year without making the remainder due early", async () => {
+    const learner = await enrol(ids.ecdA);
+    const next = await rollOverAcademicYear(SCHOOL, request([{ learner_id: learner, action: "PROMOTE" }]), actor);
+    await createChargesWithPayments({
+      learner_id: learner, payment_period_id: ids.May, academic_year_id: next.academic_year.academic_year_id,
+      payment_method_id: methodId, income_categories: [{ income_category_id: ids.tuition, amount: 30 }],
+    });
+    const balances = (date: string) => getBalances(SCHOOL, learner, null, null, "2027", null, null, false, date);
+    for (const date of ["2026-12-29", "2027-04-30"]) {
+      const [credit] = await balances(date);
+      expect(credit.paid_ahead).toBe(true);
+      expect(Number(credit.paid)).toBe(30);
+      expect(Number(credit.balance)).toBe(0);
+    }
+    expect(Number((await balances("2027-05-01"))[0].balance)).toBe(70);
+  });
+
   it("shows a month paid ahead as credit, and owes the rest only once it starts", async () => {
     const learner = await enrol(ids.ecdA);
     await createChargesWithPayments({

@@ -29,6 +29,14 @@ export async function resolveExpenseScope(
     scope: ReportScope,
     academicYearId: string | null,
 ): Promise<ResolvedExpenseScope> {
+    if (scope.academicYearId && !scope.paymentPeriodId && !scope.start && !scope.end) {
+        const { rows } = await query(
+            'SELECT start_date::text AS start, end_date::text AS end FROM academic_years WHERE school_id = $1 AND academic_year_id = $2',
+            [school_id, scope.academicYearId]
+        );
+        if (!rows.length) throw new Error('Unknown academic year');
+        return { scope: { ...scope, ...rows[0] }, window: rows[0], scoped: true };
+    }
     if (!scope.paymentPeriodId) {
         return {
             scope,

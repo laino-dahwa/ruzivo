@@ -15,6 +15,7 @@ export type DocumentSummary = {
 };
 
 export type IssueDocumentInput = {
+  academic_year_id?: number;
   learner_id: string | null;
   document_type: string;
   title: string;
@@ -30,8 +31,9 @@ function documentUrl(schoolId: string, documentId: number) {
 }
 
 export const documentsApi = {
-  list: (schoolId: string, filters: { learner_id?: string | null; document_type?: string | null } = {}) => {
+  list: (schoolId: string, filters: { academic_year_id?: number; learner_id?: string | null; document_type?: string | null } = {}) => {
     const search = new URLSearchParams();
+    if (filters.academic_year_id) search.set('academic_year_id', String(filters.academic_year_id));
     if (filters.learner_id) search.set('learner_id', filters.learner_id);
     if (filters.document_type) search.set('document_type', filters.document_type);
     const suffix = search.toString();

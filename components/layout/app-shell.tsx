@@ -1,5 +1,6 @@
 'use client';
 
+import { YearContext, YearSwitcher, useYearSelection } from './academic-year';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
@@ -40,6 +41,7 @@ export function AppShell({ children, actor }: { children: ReactNode; actor: Shel
   const pathname = usePathname();
   const [mobileNav, setMobileNav] = useState(false);
   const { schoolId } = useCurrentSchoolId();
+  const selection = useYearSelection(schoolId);
   const { hasLogo, stamp } = useSchoolLogo(schoolId);
   const { name: schoolName } = useSchoolName();
 
@@ -134,6 +136,7 @@ export function AppShell({ children, actor }: { children: ReactNode; actor: Shel
         </div>
       </aside>
       {mobileNav && <button type="button" aria-label="Close menu overlay" onClick={() => setMobileNav(false)} className="fixed inset-0 z-30 bg-black/20 md:hidden" data-testid="button-menu-overlay" />}
+      <YearContext.Provider value={selection}>
       <main className="min-w-0 flex-1 md:ml-[254px]">
         <header className="flex h-[76px] items-center justify-between border-b border-border/70 px-5 md:px-10">
           <div className="flex items-center gap-3">
@@ -145,11 +148,17 @@ export function AppShell({ children, actor }: { children: ReactNode; actor: Shel
             </div>
           </div>
           <div className="flex items-center gap-3">
+            <YearSwitcher />
             <UserMenu actor={actor} />
           </div>
         </header>
-        <div className="mx-auto max-w-[1380px] px-5 py-8 md:px-10 md:py-10">{children}</div>
+        <div className="mx-auto max-w-[1380px] px-5 py-8 md:px-10 md:py-10">
+          {schoolId && selection.years.isPending ? 'Loading academic years…' :
+            selection.years.isError ? <p role="alert">Could not load academic years. <button onClick={() => selection.years.refetch()}>Retry</button></p> :
+            <div key={pathname === '/school' ? schoolId : selection.active?.academic_year_id}>{children}</div>}
+        </div>
       </main>
+      </YearContext.Provider>
     </div>
   );
 }

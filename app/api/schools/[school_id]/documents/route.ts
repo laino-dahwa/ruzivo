@@ -1,3 +1,4 @@
+import { getAcademicYears } from '@/repositories/school/read/getAcademicYears';
 import { NextResponse } from "next/server";
 import { requireAuth, resolveSchoolScope } from "../../../../../lib/auth/guard";
 import { actorLabel } from "../../../../../lib/auth/session";
@@ -26,6 +27,7 @@ export async function GET(request: Request, { params }: Params) {
 
     return NextResponse.json(
       await listDocuments(scope.school_id, {
+        academic_year_id: searchParams.get("academic_year_id"),
         learner_id: learner_id && learner_id !== "null" ? learner_id : null,
         document_type: document_type && document_type !== "null" ? document_type : null,
       })
@@ -72,7 +74,10 @@ export async function POST(request: Request, { params }: Params) {
       return NextResponse.json({ error: "Who is signing the document, and in what role?" }, { status: 400 });
     }
 
-    const statement = template.includesStatement && learner_id ? await buildStatementFor(scope.school_id, learner_id) : null;
+    const year = body?.academic_year_id == null ? null :
+      (await getAcademicYears(scope.school_id)).find(y => Number(y.academic_year_id) === body.academic_year_id);
+    if (year === undefined) return NextResponse.json({ error: "Invalid academic year." }, { status: 400 });
+    const statement = template.includesStatement && learner_id ? await buildStatementFor(scope.school_id, learner_id, year?.academic_year_name) : null;
 
     // The amounts are the user's (a fee's default limit can be changed for
     // one invoice), but the fee and period names and the total are worked
@@ -82,6 +87,7 @@ export async function POST(request: Request, { params }: Params) {
       : null;
 
     const created = await createDocument({
+      academic_year_id: year?.academic_year_id,
       school_id: scope.school_id,
       learner_id,
       document_type,

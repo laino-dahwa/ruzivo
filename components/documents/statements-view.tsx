@@ -1,5 +1,7 @@
 'use client';
 
+import { useAcademicYear } from '../layout/academic-year';
+
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, FileText, Printer, Stamp } from 'lucide-react';
@@ -24,6 +26,7 @@ function todayLabel(): string {
 }
 
 export function StatementsView() {
+  const year = useAcademicYear();
   const { schoolId } = useCurrentSchoolId();
   const { name: schoolName } = useSchoolName();
   const queryClient = useQueryClient();
@@ -48,8 +51,8 @@ export function StatementsView() {
   });
 
   const history = useQuery({
-    queryKey: ['documents', schoolId],
-    queryFn: () => documentsApi.list(schoolId!),
+    queryKey: ['documents', schoolId, year?.academic_year_id],
+    queryFn: () => documentsApi.list(schoolId!, { academic_year_id: year?.academic_year_id }),
     enabled: !!schoolId,
   });
 
@@ -57,8 +60,8 @@ export function StatementsView() {
   // once a learner is chosen. This is a preview of the same figures the
   // server will recompute and lock in when the document is issued.
   const statement = useQuery({
-    queryKey: ['balances', schoolId, 'statement', learner?.learner_id],
-    queryFn: () => balancesApi.list(schoolId!, { learner_id: learner!.learner_id }),
+    queryKey: ['balances', schoolId, 'statement', year?.academic_year_id, learner?.learner_id],
+    queryFn: () => balancesApi.list(schoolId!, { learner_id: learner!.learner_id, academic_year: year?.academic_year_name }),
     enabled: !!schoolId && !!learner && template.includesStatement,
   });
 
@@ -94,6 +97,7 @@ export function StatementsView() {
   const issue = useMutation({
     mutationFn: () =>
       documentsApi.issue(schoolId!, {
+        academic_year_id: year ? Number(year.academic_year_id) : undefined,
         learner_id: learner?.learner_id ?? null,
         document_type: documentType,
         title,
@@ -165,6 +169,7 @@ export function StatementsView() {
                   Learner {template.requiresLearner ? '' : '(optional)'}
                 </label>
                 <LearnerAutocomplete
+                  academicYear={year?.academic_year_name}
                   placeholder="Search by name…"
                   onSelect={(selected) => {
                     setLearner(selected);

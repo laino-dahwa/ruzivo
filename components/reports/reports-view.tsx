@@ -1,11 +1,12 @@
 'use client';
 
+import { useAcademicYear } from '../layout/academic-year';
+
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowDownLeft, ArrowUpRight, CircleDollarSign, Download, FileText, Scale } from 'lucide-react';
 import { useToast } from '../../app/components/hooks/use-toast';
 import { useCurrentSchoolId } from '../../lib/client/current-school-id';
-import { currentAcademicYear } from '../../lib/client/current-academic-year';
 import { formatCurrency } from '../../lib/currency';
 import { reportsApi } from '../../services/reports';
 import type { ReportType } from '../../types/report';
@@ -17,12 +18,13 @@ import { ErrorNotice } from '../shared/error-notice';
 import { CategoryBars, IncomeExpenseTrend } from './report-charts';
 import { formatReportDate } from './report-format';
 
-type RangeMode = 'day' | 'week' | 'period' | 'all';
+type RangeMode = 'day' | 'week' | 'period' | 'year' | 'all';
 
 const MODE_LABELS: Record<RangeMode, string> = {
   day: 'Day',
   week: 'Date range',
   period: 'Period',
+  year: 'Academic year',
   all: 'All time',
 };
 
@@ -38,11 +40,12 @@ function weekAgo() {
 }
 
 export function ReportsView() {
+  const activeYear = useAcademicYear();
   const { schoolId } = useCurrentSchoolId();
   const { toast } = useToast();
   const ref = useSchoolReferenceData(schoolId);
 
-  const [mode, setMode] = useState<RangeMode>('day');
+  const [mode, setMode] = useState<RangeMode>(activeYear ? 'year' : 'day');
   const [day, setDay] = useState(today);
   const [start, setStart] = useState(weekAgo);
   const [end, setEnd] = useState(today);
@@ -52,9 +55,10 @@ export function ReportsView() {
 
   // Dates a period report's expenses against the year in progress; the first
   // record in the list is the oldest year the school ever created.
-  const academicYearId = currentAcademicYear(ref.academicYears.data)?.academic_year_id;
+  const academicYearId = activeYear?.academic_year_id;
 
   const scope = useMemo(() => {
+    if (mode === 'year') return { academicYearId: Number(academicYearId) };
     if (mode === 'day') return { start: day, end: day };
     if (mode === 'week') return { start, end };
     if (mode === 'period') return { paymentPeriodId: periodId ? Number(periodId) : null, academicYearId: academicYearId ? Number(academicYearId) : null };
@@ -79,7 +83,7 @@ export function ReportsView() {
   const periodName = ref.paymentPeriods.data?.find((p) => String(p.payment_period_id) === periodId)?.period_name;
 
   const scopeLabel =
-    mode === 'all' ? 'All time'
+    mode === 'year' ? activeYear?.academic_year_name ?? 'Academic year' : mode === 'all' ? 'All time'
       : mode === 'day' ? formatReportDate(day)
         : mode === 'week' ? `${formatReportDate(start)} – ${formatReportDate(end)}`
           : periodName ?? 'Period';
@@ -125,7 +129,7 @@ export function ReportsView() {
           <div className="rounded-2xl border border-border/80 bg-card p-5">
             <div className="flex flex-wrap items-end gap-4">
               <div className="flex rounded-lg border border-border p-1 text-xs font-semibold">
-                {(Object.keys(MODE_LABELS) as RangeMode[]).map((value) => (
+                {(Object.keys(MODE_LABELS) as RangeMode[]).filter(value => value !== 'year' || activeYear).map((value) => (
                   <button
                     key={value}
                     type="button"

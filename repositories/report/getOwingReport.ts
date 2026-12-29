@@ -64,7 +64,7 @@ const OWING_CTE = `
 `;
 
 export async function getOwingReport(school_id: string, scope: ReportScope) {
-    const params = [...scopeParams(school_id, scope), REPORT_TIMEZONE];
+    const params = [...scopeParams(school_id, scope), REPORT_TIMEZONE, scope.academicYearId ?? null];
 
     const rowsResult = await query(
         `

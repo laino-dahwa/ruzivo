@@ -11,6 +11,7 @@
  * do not — see `expenseWindow` below.
  */
 export type ReportScope = {
+  academicYearId?: number;
   /** Inclusive 'YYYY-MM-DD', or null for no lower bound. */
   start: string | null;
   /** Inclusive 'YYYY-MM-DD', or null for no upper bound. */
@@ -54,7 +55,8 @@ export function dateWindow(column: string): string {
 
 /** Period predicate, for the tables that reach a period through `charges`. */
 export function periodFilter(column = 'c.payment_period_id'): string {
-  return `($4::bigint IS NULL OR ${column} = $4::bigint)`;
+  const year = column === 'fd.payment_period_id' ? 'fd.academic_year_id' : 'c.academic_year_id';
+  return `($4::bigint IS NULL OR ${column} = $4::bigint) AND ($6::bigint IS NULL OR ${year} = $6::bigint)`;
 }
 
 const MONTHS = [

@@ -1,5 +1,7 @@
 'use client';
 
+import { useAcademicYear } from '../layout/academic-year';
+
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useCurrentSchoolId } from '../../lib/client/current-school-id';
@@ -13,13 +15,14 @@ import { ErrorNotice } from '../shared/error-notice';
 import { DownloadPdfButton } from '../shared/download-pdf-button';
 
 export function OwingView() {
+  const activeYear = useAcademicYear();
   const { schoolId } = useCurrentSchoolId();
   const ref = useSchoolReferenceData(schoolId);
   const [filters, setFilters] = useState({
     learner_id: '',
     class_name: '',
     gender_name: '',
-    academic_year: '',
+    academic_year: activeYear?.academic_year_name ?? '',
     income_name: '',
     payment_period: '',
   });
@@ -49,7 +52,7 @@ export function OwingView() {
       {!schoolId ? <NoSchoolNotice /> : (
         <div className="rounded-2xl border border-border/80 bg-card p-5">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div><label className="mb-1 block text-[10px] font-semibold text-muted-foreground">Learner name</label><LearnerAutocomplete placeholder="Search by name…" onSelect={(learner) => setFilters((f) => ({ ...f, learner_id: learner?.learner_id ?? '' }))} /></div>
+            <div><label className="mb-1 block text-[10px] font-semibold text-muted-foreground">Learner name</label><LearnerAutocomplete academicYear={filters.academic_year} placeholder="Search by name…" onSelect={(learner) => setFilters((f) => ({ ...f, learner_id: learner?.learner_id ?? '' }))} /></div>
             <div>
               <label className="mb-1 block text-[10px] font-semibold text-muted-foreground">Class</label>
               <select value={filters.class_name} onChange={(e) => setFilters((f) => ({ ...f, class_name: e.target.value }))} className="field h-9 text-xs">

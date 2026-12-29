@@ -1,12 +1,13 @@
 'use client';
 
+import { useAcademicYear } from '../layout/academic-year';
+
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useToast } from '../../app/components/hooks/use-toast';
 import { useCurrentSchoolId } from '../../lib/client/current-school-id';
 import { learnersApi } from '../../services/learners';
-import { currentAcademicYear } from '../../lib/client/current-academic-year';
 import type { CreateLearnerInput, Learner, UpdateLearnerInput } from '../../types/learner';
 import { useSchoolReferenceData } from '../reference-data/use-school-reference-data';
 import { SectionHeading } from '../shared/section-heading';
@@ -29,11 +30,12 @@ type LearnerRow = {
   academic_year_id: string;
 };
 
-function emptyLearnerRow(): LearnerRow {
-  return { first_name: '', last_name: '', gender_id: '', date_of_birth: '', class_category_id: '', academic_year_id: '' };
+function emptyLearnerRow(year?: number): LearnerRow {
+  return { first_name: '', last_name: '', gender_id: '', date_of_birth: '', class_category_id: '', academic_year_id: String(year ?? '') };
 }
 
 export function LearnersView() {
+  const activeYear = useAcademicYear();
   const { schoolId } = useCurrentSchoolId();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -42,8 +44,8 @@ export function LearnersView() {
   const [filters, setFilters] = useState<{ learner_id: string; class_name: string; gender_name: string; academic_year: string | null }>({ learner_id: '', class_name: '', gender_name: '', academic_year: null });
   // Defaults to the year covering today, so after a rollover each learner is
   // listed once, in their current class, rather than once per year.
-  const yearFilter = filters.academic_year ?? currentAcademicYear(ref.academicYears.data)?.academic_year_name ?? '';
-  const [rows, setRows] = useState<LearnerRow[]>([emptyLearnerRow()]);
+  const yearFilter = filters.academic_year ?? activeYear?.academic_year_name ?? '';
+  const [rows, setRows] = useState<LearnerRow[]>([emptyLearnerRow(activeYear?.academic_year_id)]);
   const [pendingDelete, setPendingDelete] = useState<Learner | null>(null);
   const [editing, setEditing] = useState<Learner | null>(null);
   const [addOpen, setAddOpen] = useState(false);
@@ -65,7 +67,7 @@ export function LearnersView() {
       setAddOpen(false);
       // Reset only on success — a failed submission keeps every row so the
       // user can fix the problem instead of retyping the whole batch.
-      setRows([emptyLearnerRow()]);
+      setRows([emptyLearnerRow(activeYear?.academic_year_id)]);
       queryClient.invalidateQueries({ queryKey: ['learners'] });
     },
     onError: (error) => toast({ title: 'Could not add learners', description: (error as Error).message, variant: 'destructive' }),
@@ -96,7 +98,7 @@ export function LearnersView() {
   const updateRow = (index: number, patch: Partial<LearnerRow>) =>
     setRows((current) => current.map((row, i) => (i === index ? { ...row, ...patch } : row)));
 
-  const addRow = () => setRows((current) => [...current, emptyLearnerRow()]);
+  const addRow = () => setRows((current) => [...current, emptyLearnerRow(activeYear?.academic_year_id)]);
 
   const removeRow = (index: number) => setRows((current) => current.filter((_, i) => i !== index));
 

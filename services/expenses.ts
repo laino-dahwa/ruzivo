@@ -7,12 +7,12 @@ import { DEFAULT_PAGE_SIZE, type Page } from '@/types/pagination';
 export const expensesApi = {
   ...referenceResource<Expense, { expense_category_id: string; amount: number; expense_date: string; description: string }>('expenses'),
   /** One page, newest first; the first page also carries totals over every expense. */
-  listPage: (schoolId: string, cursor: string | null = null) =>
+  listPage: (schoolId: string, cursor: string | null = null, year?: number) =>
     request<Page<Expense>>(
-      `/api/schools/${schoolId}/expenses?limit=${DEFAULT_PAGE_SIZE}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
+      `/api/schools/${schoolId}/expenses?limit=${DEFAULT_PAGE_SIZE}${year ? '&academic_year_id=' + year : ''}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
     ),
-  downloadPdf: (schoolId: string) =>
-    downloadPdfFrom(`/api/schools/${schoolId}/expenses?format=pdf`, datedPdfName('expenses')),
+  downloadPdf: (schoolId: string, year?: number) =>
+    downloadPdfFrom(`/api/schools/${schoolId}/expenses?format=pdf${year ? '&academic_year_id=' + year : ''}`, datedPdfName('expenses')),
   remove: (schoolId: string, expenseId: number) =>
     request<Expense>(`/api/schools/${schoolId}/expenses?expense_id=${encodeURIComponent(expenseId)}`, { method: 'DELETE' }),
 };

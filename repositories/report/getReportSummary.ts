@@ -22,7 +22,7 @@ export async function getReportSummary(
     scope: ReportScope,
     expenseScope: ReportScope = scope,
 ): Promise<ReportSummary> {
-    const params = [...scopeParams(school_id, scope), REPORT_TIMEZONE];
+    const params = [...scopeParams(school_id, scope), REPORT_TIMEZONE, scope.academicYearId ?? null];
 
     const paymentsResult = await query(
         `

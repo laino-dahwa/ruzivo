@@ -1,5 +1,7 @@
 'use client';
 
+import { useAcademicYear } from '../layout/academic-year';
+
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
@@ -25,6 +27,7 @@ function emptyExpenseRow(): ExpenseRow {
 }
 
 export function ExpensesView() {
+  const year = useAcademicYear();
   const { schoolId } = useCurrentSchoolId();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -35,8 +38,8 @@ export function ExpensesView() {
 
   // Newest first, one page at a time — see components/shared/paged-list.tsx.
   const { query: expensesQuery, rows: expenses, totalCount, totalAmount: loggedTotal } = usePagedList({
-    queryKey: ['expenses', schoolId],
-    fetchPage: (cursor) => expensesApi.listPage(schoolId!, cursor),
+    queryKey: ['expenses', schoolId, year?.academic_year_id],
+    fetchPage: (cursor) => expensesApi.listPage(schoolId!, cursor, year?.academic_year_id),
     enabled: !!schoolId,
   });
 
@@ -128,7 +131,7 @@ export function ExpensesView() {
                     </select>
                     <input required type="number" min="1" placeholder="Amount" value={row.amount} onChange={(e) => updateRow(index, { amount: e.target.value })} className="field" />
                     {/* Today or earlier: an expense belongs to the period it was incurred in. */}
-                    <input required type="date" max={localDateKey()} value={row.expense_date} onChange={(e) => updateRow(index, { expense_date: e.target.value })} className="field" />
+                    <input required type="date" min={year?.start_date} max={year && year.end_date < localDateKey() ? year.end_date : localDateKey()} value={row.expense_date} onChange={(e) => updateRow(index, { expense_date: e.target.value })} className="field" />
                     <input required placeholder="Description" value={row.description} onChange={(e) => updateRow(index, { description: e.target.value })} className="field" />
                   </div>
                 </div>
@@ -156,7 +159,7 @@ export function ExpensesView() {
               <h3 className="text-sm font-semibold">Logged expenses</h3>
               <DownloadPdfButton
                 disabled={expensesQuery.isLoading}
-                onDownload={() => expensesApi.downloadPdf(schoolId)}
+                onDownload={() => expensesApi.downloadPdf(schoolId, year?.academic_year_id)}
               />
             </div>
             <div className="overflow-x-auto rounded-lg border border-border/60">

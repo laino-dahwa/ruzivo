@@ -33,7 +33,7 @@ A suggestion is only shown while it is **pending**. It disappears from the pendi
 - the learner is exempt from the fee (denied forever);
 - its period hasn't started yet.
 
-A month-named period starts on the 1st of that month within its academic year. For a year running September to August, "January" means January of the second calendar year. Periods with other names, such as "Term 2", have no dates, so they are always treated as started. If one shouldn't apply yet, deny it for that period.
+A month-named period starts on the 1st of that month within its academic year. For a year running September to August, "January" means January of the second calendar year. Periods with other names, such as "Term 2", have no dates, so they are treated as started from the first day of the academic year. If one shouldn't apply yet, deny it for that period.
 
 Enrolments have no joining date. A learner who joins in June still gets suggestions for January to May; deny those for their periods.
 

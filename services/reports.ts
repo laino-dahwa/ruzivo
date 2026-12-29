@@ -12,9 +12,9 @@ function reportDateParam(date: ReportDate) {
  */
 export function reportScopeParams(scope: { start?: string | null; end?: string | null; paymentPeriodId?: number | null; academicYearId?: number | null }) {
   const params = new URLSearchParams();
+  if (scope.academicYearId) params.set('academic_year_id', String(scope.academicYearId));
   if (scope.paymentPeriodId) {
     params.set('payment_period_id', String(scope.paymentPeriodId));
-    if (scope.academicYearId) params.set('academic_year_id', String(scope.academicYearId));
   } else if (scope.start || scope.end) {
     if (scope.start) params.set('start', scope.start);
     if (scope.end) params.set('end', scope.end);

@@ -11,6 +11,7 @@ export class DocumentInputError extends Error {
 }
 
 export type CreateDocumentInput = {
+  academic_year_id?: number;
   school_id: string;
   learner_id: string | null;
   document_type: string;
@@ -60,9 +61,9 @@ export async function createDocument(input: CreateDocumentInput) {
       INSERT INTO documents (
         school_id, learner_id, document_type, title, reference, body_html,
         statement_data, signatory_name, signatory_title,
-        issued_by_employee_id, issued_by_label, invoice_data
+        issued_by_employee_id, issued_by_label, invoice_data, academic_year_id
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12::jsonb)
+      VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12::jsonb, $13)
       RETURNING document_id::int AS document_id, reference, issued_at
       `,
       [
@@ -78,6 +79,7 @@ export async function createDocument(input: CreateDocumentInput) {
         input.issued_by_employee_id,
         input.issued_by_label,
         input.invoice ? JSON.stringify(input.invoice) : null,
+        input.academic_year_id ?? null,
       ]
     );
 

@@ -1,5 +1,7 @@
 'use client';
 
+import { useAcademicYear } from '../layout/academic-year';
+
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Printer, Trash2 } from 'lucide-react';
@@ -7,7 +9,6 @@ import { useToast } from '../../app/components/hooks/use-toast';
 import { useCurrentSchoolId } from '../../lib/client/current-school-id';
 import { useSchoolName } from '../../lib/client/use-school-name';
 import { useSchoolLogo } from '../../lib/client/use-school-logo';
-import { currentAcademicYear } from '../../lib/client/current-academic-year';
 import { formatCurrency } from '../../lib/currency';
 import { localDateKey } from '../../lib/dates';
 import { periodHasStarted } from '../../lib/periods/periodStart';
@@ -57,6 +58,7 @@ function emptyPaymentBlock(paymentPeriodId = '', paymentMethodId = ''): PaymentB
 }
 
 export function PaymentsView() {
+  const activeYear = useAcademicYear();
   const { schoolId } = useCurrentSchoolId();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -68,7 +70,7 @@ export function PaymentsView() {
     learner_id: '',
     class_name: '',
     gender_name: '',
-    academic_year: '',
+    academic_year: activeYear?.academic_year_name ?? '',
     income_name: '',
     payment_period: '',
     method_name: '',
@@ -82,24 +84,17 @@ export function PaymentsView() {
 
   // Shared with the Reports page, which dates a period report's expenses the
   // same way.
-  const currentAcademicYearId = useMemo(
-    () => currentAcademicYear(ref.academicYears.data)?.academic_year_id,
-    [ref.academicYears.data],
-  );
+  const currentAcademicYearId = activeYear?.academic_year_id;
 
-  // The year this payment is credited to. Defaults to the current year; an
-  // earlier year is chosen to clear its arrears (December 2026 fees paid in
-  // January 2027 still belong to 2026). Years that have not started are not
-  // offered. '' means "the current year".
+  // A blank choice follows the header. Allow arrears and advance payments.
   const [chosenYearId, setChosenYearId] = useState('');
   const today = localDateKey();
   const payableYears = useMemo(
-    () => (ref.academicYears.data ?? [])
-      .filter((year) => String(year.start_date).slice(0, 10) <= today)
+    () => [...(ref.academicYears.data ?? [])]
       .sort((a, b) => String(b.start_date).localeCompare(String(a.start_date))),
-    [ref.academicYears.data, today],
+    [ref.academicYears.data],
   );
-  const paymentYear = ref.academicYears.data?.find(
+  const paymentYear = payableYears.find(
     (year) => String(year.academic_year_id) === (chosenYearId || String(currentAcademicYearId ?? '')),
   );
   const paymentYearId = paymentYear?.academic_year_id;
@@ -326,7 +321,7 @@ export function PaymentsView() {
       // failed every lookup here, which is why every line printed as the
       // generic "Fee" fallback with no period/method. Number() on the
       // reference-data side normalizes both to the same type.
-      const learner = learnersDirectory.data?.find((l) => l.learner_id === input.learner_id);
+      const learner = learnersDirectory.data?.find((l) => l.learner_id === input.learner_id && Number(l.academic_year_id) === Number(input.academic_year_id));
       const period = ref.paymentPeriods.data?.find((p) => Number(p.payment_period_id) === input.payment_period_id);
       const year = ref.academicYears.data?.find((y) => String(y.academic_year_id) === String(input.academic_year_id));
       const method = ref.paymentMethods.data?.find((m) => Number(m.payment_method_id) === input.payment_method_id);
@@ -370,6 +365,7 @@ export function PaymentsView() {
       setBlocks([emptyPaymentBlock(currentPeriodId, cashMethodId)]);
       queryClient.invalidateQueries({ queryKey: ['payments'] });
       queryClient.invalidateQueries({ queryKey: ['balances'] });
+      queryClient.invalidateQueries({ queryKey: ['expected-fees'] });
       // Deliberately not awaited — see printReceiptsFor.
       void printReceiptsFor(result, inputs);
     },
@@ -383,6 +379,7 @@ export function PaymentsView() {
       setPendingDeletePayment(null);
       queryClient.invalidateQueries({ queryKey: ['payments'] });
       queryClient.invalidateQueries({ queryKey: ['balances'] });
+      queryClient.invalidateQueries({ queryKey: ['expected-fees'] });
     },
     onError: (error) => toast({ title: 'Delete failed', description: (error as Error).message, variant: 'destructive' }),
   });
@@ -519,8 +516,6 @@ export function PaymentsView() {
       return;
     }
 
-    // The year covering today rather than whichever record happens to be first,
-    // so a payment is not attributed to a year that has already closed.
     const academicYearId = paymentYearId;
     if (!academicYearId) {
       toast({ title: 'Add an academic year first', variant: 'destructive' });
@@ -561,7 +556,7 @@ export function PaymentsView() {
             open={addOpen}
             width="xl"
             title={totalPayments === 1 ? 'Record a payment' : `Record ${totalPayments} payments`}
-            description={`Credited to ${currentAcademicYearName ?? 'the current academic year'}. Choose an earlier year to pay off its arrears.`}
+            description={`Credited to ${currentAcademicYearName ?? 'the current academic year'}. Choose an earlier year for arrears or a future year to pay ahead.`}
             onClose={() => setAddOpen(false)}
           >
             {/* tabIndex lets the form hold focus itself, so an arrow pressed
@@ -574,13 +569,13 @@ export function PaymentsView() {
                   required
                   value={paymentYearId ? String(paymentYearId) : ''}
                   onChange={(e) => setChosenYearId(e.target.value)}
-                  className="field h-9 w-40 text-xs"
+                  className="field h-9 w-48 text-xs"
                   data-testid="select-payment-academic-year"
                 >
-                  {!paymentYearId && <option value="">Academic year…</option>}
+                  {!paymentYearId && <option value="">Choose an academic year…</option>}
                   {payableYears.map((year) => (
                     <option key={year.academic_year_id} value={year.academic_year_id}>
-                      {year.academic_year_name}{year.academic_year_id === currentAcademicYearId ? ' (current)' : ''}
+                      {year.academic_year_name}{year.start_date.slice(0, 10) > today ? ' (advance)' : year.academic_year_id === currentAcademicYearId ? ' (selected)' : ''}
                     </option>
                   ))}
                 </select>
@@ -606,7 +601,7 @@ export function PaymentsView() {
 
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <div>
-                      <LearnerAutocomplete placeholder="Search learner by name…" onSelect={(learner) => updateBlock(blockIndex, { learner_id: learner?.learner_id ?? '' })} />
+                      <LearnerAutocomplete academicYear={currentAcademicYearName} placeholder="Search learner by name…" onSelect={(learner) => updateBlock(blockIndex, { learner_id: learner?.learner_id ?? '' })} />
                       {block.learner_id && <p className="mt-1 font-mono text-[10px] text-muted-foreground">Learner ID: {block.learner_id}</p>}
                     </div>
                     <select required value={block.payment_period_id} onChange={(e) => updateBlock(blockIndex, { payment_period_id: e.target.value })} className="field">
@@ -708,7 +703,7 @@ export function PaymentsView() {
 
           <div className="rounded-2xl border border-border/80 bg-card p-5">
             <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div><label className="mb-1 block text-[10px] font-semibold text-muted-foreground">Learner name</label><LearnerAutocomplete placeholder="Search by name…" onSelect={(learner) => setFilters((f) => ({ ...f, learner_id: learner?.learner_id ?? '' }))} /></div>
+              <div><label className="mb-1 block text-[10px] font-semibold text-muted-foreground">Learner name</label><LearnerAutocomplete academicYear={filters.academic_year} placeholder="Search by name…" onSelect={(learner) => setFilters((f) => ({ ...f, learner_id: learner?.learner_id ?? '' }))} /></div>
               <div>
                 <label className="mb-1 block text-[10px] font-semibold text-muted-foreground">Class</label>
                 <select value={filters.class_name} onChange={(e) => setFilters((f) => ({ ...f, class_name: e.target.value }))} className="field h-9 text-xs">

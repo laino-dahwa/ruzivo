@@ -1,3 +1,7 @@
+import { PUT as setDefault } from "../app/api/schools/[school_id]/academic_years/route";
+import { GET as overview } from "../app/api/schools/[school_id]/reports/overview/route";
+import { getAcademicYears } from "../repositories/school/read/getAcademicYears";
+import { currentAcademicYear } from "../lib/client/current-academic-year";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { signInForTests, signedRequest } from "./helpers/session";
 import { GET as getPaymentsReportRoute } from "../app/api/schools/[school_id]/reports/payments/route";
@@ -192,6 +196,31 @@ afterAll(async () => {
         await query(`DELETE FROM class_categories WHERE school_id = $1`, [schoolId]);
         await query(`DELETE FROM schools WHERE school_id = $1`, [schoolId]);
     }
+});
+
+describe("Academic year selection", () => {
+    it("persists a school default and isolates the overview from prior years", async () => {
+        const [next] = await createAcademicYear([{ school_id: SCHOOL_1, academic_year_name: "2027", start_date: "2027-01-01", end_date: "2027-12-31" }]);
+        const base = "http://localhost/api/schools/" + SCHOOL_1;
+        const choose = (id: number | null) => setDefault(signedRequest(base + "/academic_years", {
+            method: "PUT", body: JSON.stringify({ academic_year_id: id }),
+        }), makeParams(SCHOOL_1));
+        expect((await choose(Number(next.academic_year_id))).status).toBe(204);
+        expect((await choose(Number(school2.academicYearId))).status).toBe(404);
+        expect(currentAcademicYear(await getAcademicYears(SCHOOL_1))?.academic_year_name).toBe("2027");
+        const load = async (id: number) => {
+            const response = await overview(makeRequest(base + "/reports/overview?academic_year_id=" + id), makeParams(SCHOOL_1));
+            expect(response.status).toBe(200);
+            return response.json();
+        };
+        const empty = await load(next.academic_year_id);
+        expect(empty.payments.rows).toHaveLength(0);
+        expect(empty.owing.rows).toHaveLength(0);
+        expect(empty.expenses.rows).toHaveLength(0);
+        expect((await load(school1.academicYearId)).payments.rows.length).toBeGreaterThan(0);
+        expect((await choose(null)).status).toBe(204);
+        expect((await getAcademicYears(SCHOOL_1)).some(y => y.is_default)).toBe(false);
+    });
 });
 
 describe("Payments report", () => {

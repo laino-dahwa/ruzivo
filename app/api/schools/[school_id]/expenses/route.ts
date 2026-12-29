@@ -32,10 +32,10 @@ export async function GET(request:Request,{ params }:Params) {
     const limit = parseLimit(searchParams)
     if (limit !== null && !isPdfFormat(searchParams)) {
         const cursor = searchParams.get("cursor")
-        return NextResponse.json(await getExpensePage(school_id, limit, cursor))
+        return NextResponse.json(await getExpensePage(school_id, limit, cursor, searchParams.get("academic_year_id")))
     }
 
-    const response = await getExpense(school_id)
+    const response = await getExpense(school_id, searchParams.get("academic_year_id"))
 
     if (isPdfFormat(searchParams)) {
         // The table shows category names, not ids, so the export resolves
